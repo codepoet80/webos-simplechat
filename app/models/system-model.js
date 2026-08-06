@@ -267,6 +267,31 @@ SystemModel.prototype.LaunchApp = function(appName, params) {
     return true;
 }
 
+//Check whether a webOS account is signed in on this device.
+//  Calls back with { username, alias, token } if signed in, or null if not signed in / unavailable.
+SystemModel.prototype.GetAccountToken = function(callback) {
+    this.accountRequest = new Mojo.Service.Request("palm://com.palm.accountservices/", {
+        method: "getAccountToken",
+        parameters: {},
+        onSuccess: function(response) {
+            if (response && response.token) {
+                callback({
+                    username: response.accountUsername || response.accountAlias,
+                    alias: response.accountAlias,
+                    token: response.token
+                });
+            } else {
+                callback(null);
+            }
+        },
+        onFailure: function(response) {
+            Mojo.Log.info("No webOS account signed in (or account service unavailable): " + JSON.stringify(response));
+            callback(null);
+        }
+    });
+    return true;
+}
+
 //Use in combination with a Touch2Share launch to send a URI to a tapped device
 SystemModel.prototype.SendDataForTouch2Share = function(url, callback) {
     if (!url) {

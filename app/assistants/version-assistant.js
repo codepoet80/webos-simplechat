@@ -7,6 +7,12 @@ function VersionAssistant(startup) {
     //New Features
     this.changelog = [
         {
+            version: "Version 1.9.1",
+            detail: [
+                "Adds an optional integration with your webOS Community Account, and changes the appid for the future. If upgrading, you'll need to manually remove the older (duplicate) app.",
+            ]
+        },
+        {
             version: "Version 1.9.0",
             detail: [
                 "Share images in the chat, right from your webOS device!",

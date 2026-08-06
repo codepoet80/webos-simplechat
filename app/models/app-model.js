@@ -37,7 +37,8 @@ var AppModel = function() {
         FirstRun: true,
         MyMessages: null,
         LastKnownMessage: null,
-        LastVersionRun: 0
+        LastVersionRun: 0,
+        LastAccountSyncVersion: 0
     };
 }
 

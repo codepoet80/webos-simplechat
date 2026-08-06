@@ -191,14 +191,102 @@ MainAssistant.prototype.activate = function(event) {
         this.controller.window.addEventListener('resize', this.orientationChanged.bind(this)); //we have to do this for TouchPad because it does not get orientationChanged events
         this.orientationChanged();
 
-        //Figure out if this is our first time
-        if (appModel.AppSettingsCurrent["FirstRun"] || !appModel.AppSettingsCurrent["SenderName"] || (appModel.AppSettingsCurrent["SenderName"] && appModel.AppSettingsCurrent["SenderName"].toLowerCase() == "webos user")) {
-            appModel.AppSettingsCurrent["FirstRun"] = false;
-            this.getUsername();
-        } else {
-            this.controller.get('txtMessage').mojo.focus();
-        }
+        //Figure out if this is our first time, or if a webOS account should drive our username
+        this.checkAccountUsername();
     }
+};
+
+//Decide how to establish the chat username: prefer a signed-in webOS account's username,
+//  offer to send the user to Accounts if they're signed in but haven't set one, and otherwise
+//  fall back to the original "Getting Acquainted" flow.
+MainAssistant.prototype.checkAccountUsername = function() {
+    systemModel.GetAccountToken(function(account) {
+        if (account && account.username) {
+            if (appModel.AppSettingsCurrent["FirstRun"]) {
+                //New install: bypass Getting Acquainted entirely, adopt the account username
+                appModel.AppSettingsCurrent["FirstRun"] = false;
+                appModel.AppSettingsCurrent["SenderName"] = account.username;
+                appModel.SaveSettings();
+            } else if (appModel.AppSettingsCurrent["SenderName"] != account.username) {
+                //Existing user with an established name: offer the switch, but only once per app version
+                var currVersion = Mojo.Controller.appInfo.version;
+                if (!appModel.AppSettingsCurrent["LastAccountSyncVersion"] || appModel.AppSettingsCurrent["LastAccountSyncVersion"] != currVersion) {
+                    appModel.AppSettingsCurrent["LastAccountSyncVersion"] = currVersion;
+                    appModel.SaveSettings();
+                    Mojo.Additions.ShowConfirmDialog(
+                        "Match webOS Account Name?",
+                        "Your webOS account username is \"" + account.username + "\". Would you like to update your SimpleChat username to match it?",
+                        "Yes, Update It",
+                        "No, Keep Mine",
+                        function() {
+                            appModel.AppSettingsCurrent["SenderName"] = account.username;
+                            appModel.SaveSettings();
+                        }.bind(this),
+                        null
+                    );
+                }
+            }
+            this.controller.get('txtMessage').mojo.focus();
+        } else if (account) {
+            //Signed in, but no username chosen yet: offer to send them to Accounts to set one
+            this.offerGoToAccounts(function() {
+                appModel.AppSettingsCurrent["FirstRun"] = false;
+                this.getUsername();
+            }.bind(this));
+        } else {
+            //No webOS account signed in: fall back to the original first-run flow
+            if (appModel.AppSettingsCurrent["FirstRun"] || !appModel.AppSettingsCurrent["SenderName"] || (appModel.AppSettingsCurrent["SenderName"] && appModel.AppSettingsCurrent["SenderName"].toLowerCase() == "webos user")) {
+                appModel.AppSettingsCurrent["FirstRun"] = false;
+                this.getUsername();
+            } else {
+                this.controller.get('txtMessage').mojo.focus();
+            }
+        }
+    }.bind(this));
+};
+
+//Shared "you're signed in but haven't set a username" prompt: Yes launches Accounts and closes
+//  SimpleChat (so the flow re-runs on next launch); No/Cancel invokes the supplied callback.
+MainAssistant.prototype.offerGoToAccounts = function(onDecline) {
+    Mojo.Additions.ShowConfirmDialog(
+        "Set a Username?",
+        "You're signed in to a webOS account, but haven't set a username yet. Would you like to go to Settings > Accounts to set one now?",
+        "Go to Accounts",
+        "Not Now",
+        function() {
+            systemModel.LaunchApp("com.palm.app.accounts", {});
+            Mojo.Controller.getAppController().closeAllStages();
+        },
+        onDecline
+    );
+};
+
+//Entry point for the "Change Username" menu command: check for a webOS account first and offer
+//  to use its username (or offer to go set one), falling back to "Getting Acquainted" on cancel.
+MainAssistant.prototype.changeUsername = function() {
+    systemModel.GetAccountToken(function(account) {
+        if (account && account.username) {
+            Mojo.Additions.ShowConfirmDialog(
+                "Use webOS Account Name?",
+                "Your webOS account username is \"" + account.username + "\". Would you like to use it as your SimpleChat username?",
+                "Yes, Use It",
+                "No, Choose My Own",
+                function() {
+                    appModel.AppSettingsCurrent["SenderName"] = account.username;
+                    appModel.SaveSettings();
+                }.bind(this),
+                function() {
+                    this.getUsername();
+                }.bind(this)
+            );
+        } else if (account) {
+            this.offerGoToAccounts(function() {
+                this.getUsername();
+            }.bind(this));
+        } else {
+            this.getUsername();
+        }
+    }.bind(this));
 };
 
 /* Screen Adjustments */
@@ -384,7 +472,7 @@ MainAssistant.prototype.handleCommand = function(event) {
                 this.handleSendMessage();
                 break;
             case 'do-Username':
-                this.getUsername();
+                this.changeUsername();
                 break;
             case 'do-Preferences':
                 this.pausePollingServer();
