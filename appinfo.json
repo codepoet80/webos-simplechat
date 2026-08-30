@@ -1,7 +1,7 @@
 {
     "id": "com.palm.app.codepoet.simplechat",
-    "version": "1.9.1",
-    "vendor": "Jon W",
+    "version": "1.9.2",
+    "vendor": "codepoet80",
     "type": "web",
     "main": "index.html",
     "noWindow": true,

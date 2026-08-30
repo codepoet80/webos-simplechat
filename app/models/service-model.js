@@ -110,7 +110,11 @@ ServiceModel.prototype.uploadPhoto = function(fullFilePath, sender, serviceBase,
             }
             try {
                 var result = JSON.parse(e.responseString);
-                if (callback) callback(result);
+                if (result.error) {
+                    if (errorhandler) errorhandler(result.error);
+                } else if (callback) {
+                    callback(result);
+                }
             } catch (ex) {
                 if (errorhandler) errorhandler('Bad response from upload server');
             }

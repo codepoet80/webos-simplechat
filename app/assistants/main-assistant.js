@@ -529,15 +529,20 @@ MainAssistant.prototype.handleShareImage = function() {
             Mojo.Log.info("Photo selected: " + file.fullPath);
             Mojo.Controller.getAppController().showBanner({ messageText: 'Uploading image...' }, { source: 'notification' });
             self.disableUI();
-            serviceModel.uploadPhoto(
+            //Keep a reference to the request for the life of the upload -- Mojo.Service.Request
+            //objects are not otherwise retained, and can be garbage collected before a slow
+            //(multi-second, network-bound) upload completes, silently dropping the callback.
+            self.activeUploadRequest = serviceModel.uploadPhoto(
                 file.fullPath,
                 appModel.AppSettingsCurrent["SenderName"],
                 self.serviceEndpointBase,
                 self.clientId,
                 function(attachment) {
+                    self.activeUploadRequest = null;
                     self.postPhotoToService(attachment);
                 },
                 function(errorText) {
+                    self.activeUploadRequest = null;
                     self.enableUI();
                     Mojo.Log.error("Photo upload failed: " + errorText);
                     Mojo.Controller.getAppController().showBanner({ messageText: 'Upload failed' }, { source: 'notification' });
